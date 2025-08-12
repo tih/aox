@@ -166,7 +166,7 @@ Postgres::Postgres()
          ", user " + d->user + ")", Log::Debug );
 
     if ( Connection::state() != Invalid ) {
-        setTimeoutAfter( 10 );
+        setTimeoutAfter( 20 );
         EventLoop::global()->addConnection( this );
     }
 }
@@ -375,8 +375,8 @@ void Postgres::react( Event e )
                 Configuration::scalar( Configuration::DbHandleInterval );
             if ( ::listener == this )
                 interval = interval * 2;
-            else if ( idleHandles() > 2 && interval > 20 )
-                interval = 20;
+            else if ( idleHandles() > 2 && interval > 60 )
+                interval = 60;
             setTimeoutAfter( interval );
         }
     }
@@ -386,9 +386,9 @@ void Postgres::react( Event e )
         // the handle for better work. we do it more quickly for a
         // broken transaction than for one that seems fine.
         if ( d->transaction->state() == Transaction::Failed )
-            setTimeoutAfter( 5 );
+            setTimeoutAfter( 15 );
         else
-            setTimeoutAfter( 20 );
+            setTimeoutAfter( 60 );
     }
 }
 
@@ -503,7 +503,7 @@ void Postgres::process( char type )
     if ( q && q->log() )
         x.setLog( q->log() );
 
-    extendTimeout( 5 );
+    extendTimeout( 30 );
 
     switch ( type ) {
     case '1':
