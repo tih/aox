@@ -589,15 +589,25 @@ Query * Mailbox::create( Transaction * t, User * owner )
     Query * q;
 
     if ( deleted() ) {
-        q = new Query( "update mailboxes "
-                       "set deleted='f',owner=$2,first_recent=uidnext,flag=$3 "
-                       "where id=$1", 0 );
+        if ( d->flag.isEmpty() )
+	  q = new Query( "update mailboxes "
+			 "set deleted='f',owner=$2,first_recent=uidnext,flag='' "
+			 "where id=$1", 0 );
+	else
+	  q = new Query( "update mailboxes "
+			 "set deleted='f',owner=$2,first_recent=uidnext,flag=$3 "
+			 "where id=$1", 0 );
         q->bind( 1, id() );
     }
     else if ( id() == 0 ) {
-        q = new Query( "insert into mailboxes "
-                       "(name,owner,uidnext,uidvalidity,deleted,flag) "
-                       "values ($1,$2,1,1,'f',$3)", 0 );
+        if ( d->flag.isEmpty() )
+            q = new Query( "insert into mailboxes "
+                           "(name,owner,uidnext,uidvalidity,deleted) "
+                           "values ($1,$2,1,1,'f')", 0 );
+        else
+            q = new Query( "insert into mailboxes "
+                           "(name,owner,uidnext,uidvalidity,deleted,flag) "
+                           "values ($1,$2,1,1,'f',$3)", 0 );
         q->bind( 1, name() );
     }
     else {
@@ -611,8 +621,6 @@ Query * Mailbox::create( Transaction * t, User * owner )
 
     if ( !d->flag.isEmpty() )
         q->bind( 3, d->flag );
-    else
-        q->bindNull( 3 );
 
     t->enqueue( q );
 
