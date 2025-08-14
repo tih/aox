@@ -35,7 +35,7 @@ else if $(CLANG) {
 }
 else {
     C++ = g++ ;
-    C++FLAGS += -W -Wall ;
+    C++FLAGS += -W -Wall -Wno-mismatched-new-delete ;
     BUILD = build/gcc ;
     if $(OPTIM) {
         BUILD = build/gcc$(OPTIM) ;
@@ -163,6 +163,7 @@ rule Doc {
 
 actions together RemoveDirectories {
     rm -rf $(TOP)/doc/man/man3 $(TOP)/$(BUILD)
+    mkdir -p $(TOP)/doc/html
     find $(TOP)/doc/html -name udoc.css -prune -o -type f -exec rm {} \;
 }
 

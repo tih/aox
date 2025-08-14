@@ -457,6 +457,11 @@ void Selector::simplify()
         }
         // contains empty string too
     }
+    else if ( d->a == Equals &&
+              d->n == 0 &&
+              ( d->f == ThreadId || d->f == DatabaseId ) ) {
+        d->a = None;
+    }
     else if ( d->a == And ) {
         // zero-element and becomes all, "none and x" becomes none
         List< Selector >::Iterator i( d->children );
@@ -925,7 +930,9 @@ EString Selector::whereHeaderField()
 
     EString jn = fn( ++root()->d->join );
     EString j = " left join header_fields hf" + jn +
-               " on (" + mm() + ".message=hf" + jn + ".message";
+               " on (" + mm() + ".message=hf" + jn + ".message" +
+               " and hf" + jn + ".part=''";
+
     if ( t == HeaderField::MessageId &&
          d->s16.startsWith( "<" ) && d->s16.endsWith( ">" ) ) {
         uint like = placeHolder( q( d->s16 ) );
@@ -984,7 +991,8 @@ EString Selector::whereHeaders( List<Selector> * sl )
 
     EString jn = "hf" + fn( ++root()->d->join );
     EString j = " left join header_fields " + jn +
-                " on (" + mm() + ".message=" + jn + ".message";
+                " on (" + mm() + ".message=" + jn + ".message" +
+                " and " + jn + ".part=''";
     EStringList filters;
 
     EStringList::Iterator fi( fields );
@@ -1020,7 +1028,8 @@ EString Selector::whereHeaders( List<Selector> * sl )
         while ( si ) {
             if ( fn == si->d->s8.headerCased() ) {
                 if ( fn == "Message-Id" &&
-                     si->d->s16.startsWith( "<" ) && si->d->s16.endsWith( ">" ) ) {
+                     si->d->s16.startsWith( "<" ) &&
+                     si->d->s16.endsWith( ">" ) ) {
                     uint b = placeHolder( si->d->s16.utf8() );
                     orl.append( jn + ".value=$" + ::fn( b ) );
                 }
@@ -1425,6 +1434,7 @@ EString Selector::whereHeader()
     EString jn = "hf" + fn( ++root()->d->join );
     EString j = " left join header_fields " + jn +
                " on (" + mm() + ".message=" + jn + ".message and " +
+               jn + ".part='' and " +
                jn + ".value ilike " + matchAny( like ) + ")";
     root()->d->leftJoins.append( j );
     List<Selector> dummy;
@@ -1666,14 +1676,14 @@ EString Selector::whereAge()
 }
 
 
-/*! This implements the msgid search-key. */
+/*! This implements the emailid search-key. */
 
 EString Selector::whereDatabaseId()
 {
     uint i = placeHolder();
     root()->d->query->bind( i, d->n );
 
-    if (action() == Equals )
+    if ( action() == Equals )
         return mm() + ".message=$" + fn( i );
 
     log( "Bad selector", Log::Error );
@@ -1681,14 +1691,14 @@ EString Selector::whereDatabaseId()
 }
 
 
-/*! This implements the thrid search-key. */
+/*! This implements the threadid search-key. */
 
 EString Selector::whereThreadId()
 {
     uint i = placeHolder();
     root()->d->query->bind( i, d->n );
 
-    if (action() == Equals ) {
+    if ( action() == Equals ) {
         root()->d->needMessages = true;
         return m() + ".thread_root=$" + fn( i );
     }

@@ -105,17 +105,26 @@ void TlsThread::setup()
 
     SSL_CTX_set_cipher_list( ctx, "kEDH:HIGH:!aNULL:!MD5" );
 
-    EString keyFile( Configuration::text( Configuration::TlsCertFile ) );
-    if ( keyFile.isEmpty() ) {
-        keyFile = Configuration::compiledIn( Configuration::LibDir );
-        keyFile.append( "/automatic-key.pem" );
+    EString certFile( Configuration::text( Configuration::TlsCertFile ) );
+    if ( certFile.isEmpty() ) {
+        certFile = Configuration::compiledIn( Configuration::LibDir );
+        certFile.append( "/automatic-key.pem" );
     }
-    keyFile = File::chrooted( keyFile );
-    if ( !SSL_CTX_use_certificate_chain_file( ctx, keyFile.cstr() ) ||
-         !SSL_CTX_use_RSAPrivateKey_file( ctx, keyFile.cstr(),
-                                          SSL_FILETYPE_PEM ) )
-        log( "OpenSSL needs both the certificate and "
-             "private key in this file: " + keyFile,
+    certFile = File::chrooted( certFile );
+    EString keyFile( Configuration::text( Configuration::TlsKeyFile ) );
+    if ( keyFile.isEmpty() )
+        keyFile = certFile;
+    else
+        keyFile = File::chrooted( keyFile );
+    if ( !SSL_CTX_use_certificate_chain_file( ctx, certFile.cstr() ) ) {
+        EString reason = ERR_reason_error_string(ERR_peek_error());
+        log( "OpenSSL failed to read the certificate from " + keyFile +
+             ": " + reason,
+             Log::Disaster );
+    }
+    if ( !SSL_CTX_use_PrivateKey_file( ctx, keyFile.cstr(),
+                                       SSL_FILETYPE_PEM ) )
+        log( "OpenSSL needs the private key in this file: " + keyFile,
              Log::Disaster );
     // we go on anyway; the disaster will take down the server in
     // a hurry.
@@ -368,8 +377,10 @@ void TlsThread::start()
         }
     }
 
-    ::close( d->encfd );
-    ::close( d->ctfd );
+    if ( d->encfd >= 0 )
+        ::close( d->encfd );
+    if ( d->ctfd >= 0 )
+        ::close( d->ctfd );
     SSL_free( d->ssl );
     d->ssl = 0;
     pthread_exit( 0 );
@@ -443,9 +454,15 @@ bool TlsThread::broken() const
 
 void TlsThread::close()
 {
+    int encfd = d->encfd;
+    int ctfd = d->ctfd;
     d->broken = true;
-    ::close( d->encfd );
-    ::close( d->ctfd );
+    d->encfd = -1;
+    d->ctfd = -1;
+    if ( encfd >= 0 )
+        ::close( encfd );
+    if ( ctfd >= 0 )
+        ::close( ctfd );
     pthread_cancel( d->thread );
     pthread_join( d->thread, 0 );
 }

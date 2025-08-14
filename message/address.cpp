@@ -10,6 +10,7 @@
 #include "parser.h"
 #include "cache.h"
 #include "dict.h"
+#include "ace.h"
 #include "utf.h"
 
 
@@ -97,7 +98,7 @@ Address::Address( const UString &n, const EString &l, const EString &o )
     : d( 0 )
 {
     AsciiCodec a;
-    init( n, a.toUnicode( l ), a.toUnicode( o ) );
+    init( n, a.toUnicode( l ), ACE::decode( a.toUnicode( o ) ) );
 }
 
 
@@ -109,7 +110,7 @@ Address::Address( const UString &n, const EString &l, const EString &o )
 Address::Address( const UString & n, const UString & l, const UString & o )
     : d( 0 )
 {
-    init( n, l, o );
+    init( n, l, ACE::decode( o ) );
 }
 
 
@@ -1649,7 +1650,7 @@ bool Address::localpartIsSensible() const
         return false;
     uint i = 0;
     while ( i < d->localpart.length() ) {
-        char c = d->localpart[i];
+        uint c = d->localpart[i];
         if ( c == '.' ) {
             if ( d->localpart[i+1] == '.' )
                 return false;

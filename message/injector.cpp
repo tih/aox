@@ -1290,7 +1290,8 @@ void Injector::addBodypartRow( Bodypart * b )
             storeData = true;
             if ( ct->type() == "multipart" && ct->subtype() != "signed" )
                 storeData = false;
-            if ( ct->type() == "message" && ct->subtype() == "rfc822" )
+            if ( ct->type() == "message" &&
+                 ( ct->subtype() == "rfc822" || ct->subtype() == "global" ) )
                 storeData = false;
         }
     }
@@ -1579,7 +1580,7 @@ void Injector::insertMessages()
 
         // Now we insert the headers and bodies of every MIME bodypart.
 
-        Bodypart *bp;
+        Bodypart *bp = 0;
         if ( m->hasPGPsignedPart() ) {
             EString pnr( "raw-pgp-signed" );
             bp = m->children()->shift(); // avoid starting pns with 2
